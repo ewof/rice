@@ -1,0 +1,3 @@
+#!/bin/sh
+# Set DPI before RandR moves any outputs. Preserve startx's VT and auth flags.
+exec /bin/sh /etc/X11/xinit/xserverrc "$@" -dpi 128
