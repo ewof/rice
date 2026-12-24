@@ -1,0 +1,24 @@
+#!/bin/bash
+set -euo pipefail
+cd /usr/local/lib/keychron-xorg
+driver=modules/input/libinput_drv.so
+case ${1:-} in
+    disable) if [[ -e $driver ]]; then mv -f "$driver" previous-driver.so; fi; exit 0 ;;
+    rebuild) ;;
+    *) exit 2 ;;
+esac
+trap 'echo "Keychron rebuild failed. Check packages and rerun $0 rebuild." >&2' ERR
+[[ $(pacman -Q xorg-server | cut -d" " -f2) == $(pacman -Q xorg-server-devel | cut -d" " -f2) ]]
+pacman -Q xf86-input-libinput libinput >/dev/null
+work=$(mktemp -d /var/tmp/keychron.XXXXXXXX)
+trap 'rm -rf -- "$work"' EXIT
+chown nobody "$work"
+runuser -u nobody -- env -i PATH=/usr/bin HOME="$work" KEYCHRON_BUILD_DIR="$work" \
+    KEYCHRON_ARCHIVE="$PWD/source.tar" ./build-driver.sh
+[[ -f $work/libinput_drv.so && ! -L $work/libinput_drv.so ]]
+install -m755 "$work/libinput_drv.so" "$driver.next"
+# Reject missing or changed Xorg exports before activating the module.
+missing=$(comm -23 <(nm -D "$driver.next" | awk '$1=="U" && !/@/{print $2}' | sort -u) \
+    <(nm -D /usr/lib/Xorg | awk '{print $3}' | sort -u))
+[[ -z $missing ]] || { echo "Missing Xorg symbols: $missing" >&2; exit 1; }
+mv -f "$driver.next" "$driver"

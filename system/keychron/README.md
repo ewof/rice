@@ -44,10 +44,22 @@ Optional build settings: `KEYCHRON_BUILD_DIR` and `KEYCHRON_BUILD_JOBS`.
 ## Install
 
 ```sh
-sudo install -Dm755 build/libinput_drv.so /usr/local/lib/keychron-xorg/modules/input/libinput_drv.so.next
-sudo mv -f /usr/local/lib/keychron-xorg/modules/input/libinput_drv.so.next /usr/local/lib/keychron-xorg/modules/input/libinput_drv.so
+d=/usr/local/lib/keychron-xorg
+sudo install -d "$d/modules/input"
+sudo install -m644 build/source.tar motion-batching.patch "$d/"
+sudo install -m755 build-driver.sh update-driver "$d/"
+sudo install -Dm644 -t /etc/pacman.d/hooks *.hook
+sudo "$d/update-driver" disable
+sudo "$d/update-driver" rebuild
 sudo install -Dm644 etc/libinput/plugins/90-keychron-horizontal.lua /etc/libinput/plugins/90-keychron-horizontal.lua
 ```
+
+Pacman hooks move the module outside the search path before changes to
+xorg-server, xorg-server-devel, xf86-input-libinput or libinput. Afterward
+they rebuild offline from the saved source archive as nobody. Keep the
+matching server headers and build dependencies installed. If compilation,
+tests or symbol checks fail, Xorg can use the packaged driver. After fixing
+the cause, run `sudo /usr/local/lib/keychron-xorg/update-driver rebuild`.
 
 The atomic rename allows the current Xorg session to keep using its loaded
 module until restart. The packaged `/usr/lib/xorg/modules/input/libinput_drv.so`
@@ -75,6 +87,6 @@ program or background recorder is required for the input configuration.
 
 ## Rollback
 
-Remove the custom module-path entry from `/etc/X11/xorg.conf` and remove
+Remove both Keychron hooks from /etc/pacman.d/hooks. Remove the custom module-path entry from `/etc/X11/xorg.conf` and remove
 `/etc/libinput/plugins/90-keychron-horizontal.lua`, then restart X11 after
 saving work. Xorg will load the untouched distribution driver again.

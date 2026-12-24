@@ -1,0 +1,15 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Operation = Remove
+Type = Package
+Target = xorg-server
+Target = xorg-server-devel
+Target = xf86-input-libinput
+Target = libinput
+
+[Action]
+Description = Keychron Xorg driver (disable)
+When = PreTransaction
+Exec = /usr/local/lib/keychron-xorg/update-driver disable
+AbortOnFail

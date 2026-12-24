@@ -25,13 +25,19 @@ run_logged() {
     fi
 }
 
-printf 'Fetching xf86-input-libinput %s\n' "$revision"
-git -C "$source_dir" init -q
-run_logged fetch.log git -C "$source_dir" fetch --depth=1 "$repository" "$revision"
-git -C "$source_dir" checkout -q --detach FETCH_HEAD
-test "$(git -C "$source_dir" rev-parse HEAD)" = "$revision"
-git -C "$source_dir" apply --check "$script_dir/motion-batching.patch"
-git -C "$source_dir" apply "$script_dir/motion-batching.patch"
+if [ -n "${KEYCHRON_ARCHIVE:-}" ]; then
+    test "$(git get-tar-commit-id < "$KEYCHRON_ARCHIVE")" = "$revision"
+    tar -xf "$KEYCHRON_ARCHIVE" -C "$source_dir"
+else
+    printf 'Fetching xf86-input-libinput %s\n' "$revision"
+    git -C "$source_dir" init -q
+    run_logged fetch.log git -C "$source_dir" fetch --depth=1 "$repository" "$revision"
+    git -C "$source_dir" checkout -q --detach FETCH_HEAD
+    test "$(git -C "$source_dir" rev-parse HEAD)" = "$revision"
+    git -C "$source_dir" archive -o "$build_dir/source.tar" "$revision"
+fi
+(cd "$source_dir" && git apply --check "$script_dir/motion-batching.patch")
+(cd "$source_dir" && git apply "$script_dir/motion-batching.patch")
 
 cd "$source_dir"
 printf 'Configuring against installed Xorg and libinput headers\n'
